@@ -1,0 +1,16 @@
+{
+  "token": "ISI_BLYNK_AUTH_TOKEN_KAMU",
+  "server": "auto",
+  "pollIntervalMs": 1500,
+  "nodeId": "TX-01",
+  "pins": {
+    "level": "v0",
+    "temp": "v1",
+    "hum": "v2",
+    "flame": "v3",
+    "gas": "v4",
+    "flameAO": "v5",
+    "gasAO": "v6",
+    "rssi": "v7"
+  }
+}
