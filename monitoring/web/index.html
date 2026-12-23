@@ -82,16 +82,16 @@
         <span class="text-xs text-zinc-400 font-mono" id="headerNodeId">LoRa Node TX-01</span>
       </div>
 
-      <!-- Center Status: LoRa Link & Firebase Badges -->
+      <!-- Center Status: LoRa Link & Cloud Badges -->
       <div class="hidden sm:flex items-center gap-2.5">
-        <!-- Firebase Live Badge -->
+        <!-- Cloud Live Badge -->
         <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-surface-subtle border border-surface-border text-xs">
           <span class="relative flex h-1.5 w-1.5">
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
             <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-sky-500"></span>
           </span>
-          <span class="text-zinc-400">Firebase:</span>
-          <span class="font-mono text-sky-400 font-medium" id="headerFirebaseStatus">Syncing...</span>
+          <span class="text-zinc-400" id="headerCloudLabel">Blynk:</span>
+          <span class="font-mono text-sky-400 font-medium" id="headerFirebaseStatus">Menghubungkan...</span>
         </div>
 
         <!-- LoRa Link Badge with Timeout Monitor -->
@@ -129,9 +129,27 @@
   <!-- MINIMAL COMPACT SIMULATION / MANUAL OVERRIDE TOOLBAR -->
   <section class="border-b border-surface-border/40 bg-surface/40 py-2 px-4">
     <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="flex items-center gap-2 text-zinc-400">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-        <span class="text-[11px] font-mono text-zinc-300" id="dataModeText">Sinkronisasi Cloud Firebase Aktif</span>
+      <div class="flex flex-wrap items-center gap-2.5 text-zinc-400">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400" id="dataModeDot"></span>
+        <span class="text-[11px] font-mono text-zinc-300" id="dataModeText">Menyiapkan koneksi data...</span>
+
+        <!-- Sumber Data Toggle (Blynk / Firebase) -->
+        <div class="inline-flex p-0.5 rounded-lg bg-surface-subtle border border-surface-border/80 text-[11px]">
+          <button id="btnSourceBlynk" onclick="switchDataSource('blynk')"
+            class="px-2 py-0.5 rounded-md text-zinc-400 hover:text-emerald-400 transition">
+            Blynk
+          </button>
+          <button id="btnSourceFirebase" onclick="switchDataSource('firebase')"
+            class="px-2 py-0.5 rounded-md text-zinc-400 hover:text-sky-400 transition">
+            Firebase
+          </button>
+        </div>
+
+        <button id="btnBlynkConfig" onclick="openBlynkConfigModal()"
+          class="px-2.5 py-1 rounded-md bg-surface-subtle hover:bg-zinc-800 text-zinc-300 border border-surface-border/80 transition text-[11px] flex items-center gap-1.5">
+          <i class="fa-solid fa-sliders text-[10px] text-emerald-400"></i>
+          <span>Pengaturan Blynk</span>
+        </button>
       </div>
       
       <!-- Minimalist Segmented Buttons -->
@@ -159,6 +177,21 @@
 
   <!-- MAIN WRAPPER -->
   <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex-1 w-full space-y-6">
+
+    <!-- BLYNK SETUP / STATUS NOTICE (Hanya tampil jika perlu tindakan) -->
+    <div id="blynkNoticeBanner" class="hidden rounded-xl p-3.5 bg-amber-950/30 border border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+      <div class="flex items-start gap-2.5">
+        <i class="fa-solid fa-circle-info text-amber-400 mt-0.5"></i>
+        <div>
+          <div class="font-semibold text-amber-300" id="blynkNoticeTitle">Konfigurasi Blynk diperlukan</div>
+          <p class="text-zinc-300 text-[11px] mt-0.5" id="blynkNoticeDesc">Isi Auth Token Blynk kamu agar web dapat membaca data langsung dari Blynk Cloud.</p>
+        </div>
+      </div>
+      <button onclick="openBlynkConfigModal()"
+        class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-medium text-[11px] self-start sm:self-center flex-shrink-0 transition">
+        Atur Token & Pin
+      </button>
+    </div>
 
     <!-- MINIMAL STATUS BANNER -->
     <div id="statusHeroCard"
@@ -385,6 +418,116 @@
 
   </main>
 
+  <!-- MODAL PENGATURAN BLYNK -->
+  <div id="blynkConfigModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-surface-card border border-surface-border rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-surface-border flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-semibold text-white">Pengaturan Koneksi Blynk Cloud</h3>
+          <p id="blynkModalSubtitle" class="text-[11px] text-zinc-400">Disimpan ke <span class="font-mono text-zinc-300">monitoring/blynk-config.local.json</span> lewat server proxy lokal.</p>
+        </div>
+        <button onclick="closeBlynkConfigModal()" class="text-zinc-400 hover:text-white text-sm px-2 py-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveBlynkConfig(event)" class="p-5 space-y-4 text-xs max-h-[80vh] overflow-y-auto">
+        <div id="blynkModalProxyAlert" class="hidden p-3 rounded-lg bg-amber-950/40 border border-amber-500/40 text-amber-200 text-[11px]">
+          Jalankan server lokal terlebih dahulu agar web bisa mengakses API Blynk tanpa blokir CORS:
+          <code class="block mt-1.5 px-2 py-1 rounded bg-black/40 font-mono text-emerald-300">python monitoring/blynk_server.py</code>
+        </div>
+        <div id="blynkModalVercelAlert" class="hidden p-3 rounded-lg bg-sky-950/40 border border-sky-500/40 text-sky-200 text-[11px]">
+          <strong>Mode Vercel:</strong> <span class="font-mono">BLYNK_AUTH_TOKEN</span> &amp; <span class="font-mono">BLYNK_SERVER</span> diatur lewat <strong>Vercel → Settings → Environment Variables</strong>. Mapping Virtual Pin di bawah tetap bisa disesuaikan dan disimpan di browser ini.
+        </div>
+
+        <div>
+          <label class="block text-zinc-300 font-medium mb-1">Blynk Auth Token</label>
+          <input type="text" id="cfgBlynkToken" placeholder="Tempel Device Auth Token dari Blynk Console"
+            class="w-full bg-surface-subtle border border-surface-border rounded-lg px-3 py-2 font-mono text-white text-xs focus:outline-none focus:border-emerald-500" />
+          <p class="text-[11px] text-zinc-500 mt-1" id="cfgTokenHint">Status token: belum dicek.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-zinc-300 font-medium mb-1">Server / Region Blynk</label>
+            <select id="cfgBlynkServer"
+              class="w-full bg-surface-subtle border border-surface-border rounded-lg px-3 py-2 font-mono text-white text-xs focus:outline-none focus:border-emerald-500">
+              <option value="auto">auto (coba blynk.cloud &amp; sgp1)</option>
+              <option value="sgp1.blynk.cloud">sgp1.blynk.cloud (Singapore/ID)</option>
+              <option value="blynk.cloud">blynk.cloud (Global)</option>
+              <option value="blr1.blynk.cloud">blr1.blynk.cloud (Bangalore)</option>
+              <option value="fra1.blynk.cloud">fra1.blynk.cloud (Frankfurt)</option>
+              <option value="ny3.blynk.cloud">ny3.blynk.cloud (New York)</option>
+              <option value="lon1.blynk.cloud">lon1.blynk.cloud (London)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-zinc-300 font-medium mb-1">Interval (ms)</label>
+            <input type="number" id="cfgPollInterval" min="500" max="60000" step="100" value="1500"
+              class="w-full bg-surface-subtle border border-surface-border rounded-lg px-3 py-2 font-mono text-white text-xs focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-zinc-300 font-medium mb-1.5">Mapping Virtual Pin Blynk → Sensor FireGuard</label>
+          <p class="text-[11px] text-zinc-500 mb-2">Kosongkan pin yang tidak dipakai. Jika <span class="font-mono text-zinc-300">level</span> atau <span class="font-mono text-zinc-300">gas</span> dikosongkan, status akan dihitung otomatis dari Suhu, Gas AO, dan Api.</p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <span class="text-[11px] text-zinc-400 block mb-1">Level (0-2)</span>
+              <input type="text" id="pinLevel" placeholder="v0" class="w-full bg-surface-subtle border border-surface-border rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+            <div>
+              <span class="text-[11px] text-zinc-400 block mb-1">Suhu (°C)</span>
+              <input type="text" id="pinTemp" placeholder="v1" class="w-full bg-surface-subtle border border-surface-border rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+            <div>
+              <span class="text-[11px] text-zinc-400 block mb-1">Kelembapan (%)</span>
+              <input type="text" id="pinHum" placeholder="v2" class="w-full bg-surface-subtle border border-surface-border rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+            <div>
+              <span class="text-[11px] text-zinc-400 block mb-1">Api (0/1)</span>
+              <input type="text" id="pinFlame" placeholder="v3" class="w-full bg-surface-subtle border border-surface-border rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+            <div>
+              <span class="text-[11px] text-zinc-400 block mb-1">Gas (0/1)</span>
+              <input type="text" id="pinGas" placeholder="v4" class="w-full bg-surface-subtle border border-surface-border rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+            <div>
+              <span class="text-[11px] text-zinc-400 block mb-1">Flame AO</span>
+              <input type="text" id="pinFlameAO" placeholder="v5" class="w-full bg-surface-subtle border border-surface-border rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+            <div>
+              <span class="text-[11px] text-zinc-400 block mb-1">Gas MQ-2 AO</span>
+              <input type="text" id="pinGasAO" placeholder="v6" class="w-full bg-surface-subtle border border-surface-border rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+            <div>
+              <span class="text-[11px] text-zinc-400 block mb-1">RSSI (dBm)</span>
+              <input type="text" id="pinRssi" placeholder="v7" class="w-full bg-surface-subtle border border-surface-border rounded-lg px-2.5 py-1.5 font-mono text-white" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-zinc-300 font-medium mb-1">Pin Mentah Terbaca dari Blynk</label>
+          <pre id="cfgRawPinsPreview" class="bg-black/40 border border-surface-border rounded-lg p-2.5 font-mono text-[11px] text-zinc-400 overflow-x-auto">Belum ada data terbaca.</pre>
+        </div>
+
+        <div id="cfgSaveFeedback" class="hidden text-[11px] font-mono"></div>
+
+        <div class="pt-2 border-t border-surface-border flex items-center justify-end gap-2">
+          <button type="button" onclick="closeBlynkConfigModal()"
+            class="px-3.5 py-1.5 rounded-lg bg-surface-subtle hover:bg-zinc-800 text-zinc-300 border border-surface-border transition">
+            Batal
+          </button>
+          <button type="submit" id="btnSaveBlynkCfg"
+            class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
+            Simpan &amp; Terapkan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MINIMAL FOOTER -->
   <footer class="border-t border-surface-border/60 py-4 px-4 text-xs text-zinc-500">
     <div class="max-w-6xl mx-auto flex items-center justify-between">
@@ -411,8 +554,16 @@
       measurementId: "G-CEQQJ5V16F"
     };
 
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database();
+    const hasFirebaseSdk = typeof firebase !== 'undefined';
+    let db = null;
+    if (hasFirebaseSdk) {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+    }
+
+    const BLYNK_STORAGE_KEY = 'fireguard_data_source';
+    const BLYNK_LOGS_KEY = 'fireguard_blynk_logs';
+    const BLYNK_PREFS_KEY = 'fireguard_blynk_client_prefs';
 
     // Constant thresholds from machine variable.h
     const TEMP_ALARM_C = 50.0;
@@ -434,6 +585,16 @@
       lastUpdate: 'Menunggu paket...',
       lastPacketTimeMs: Date.now()
     };
+
+    let activeDataSource = 'blynk';
+    let blynkPollTimer = null;
+    let blynkPollIntervalMs = 1500;
+    let blynkHardwareConnected = null;
+    let blynkReadOnlyConfig = false;
+    let blynkRuntime = 'local';
+    let lastRawBlynkPins = null;
+    let lastBlynkLogLevel = 0;
+    let lastBlynkLogPushMs = 0;
 
     let isAudioAlarmEnabled = true;
     let isAutoSimRunning = false;
@@ -462,47 +623,332 @@
       setInterval(checkLinkHeartbeat, 1000); // Check LoRa link timeout every second
       renderUI();
 
-      // Listen to Firebase Realtime Database
-      initFirebaseListener();
+      const savedSource = localStorage.getItem(BLYNK_STORAGE_KEY);
+      const isHttpOrigin = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+      const initialSource = savedSource || (isHttpOrigin ? 'blynk' : 'firebase');
+      switchDataSource(initialSource, false);
     });
 
     function updateClock() {
       document.getElementById('liveClock').textContent = new Date().toLocaleTimeString('id-ID');
     }
 
-    // Heartbeat: Check if LoRa link timed out (matching C++ millis() - lastRx > LINK_TIMEOUT_MS)
-    function checkLinkHeartbeat() {
-      const timeSinceLastPacket = Date.now() - currentData.lastPacketTimeMs;
+    function setLinkBadgeState(ok, headerText, syncText, tone) {
       const linkStatusEl = document.getElementById('headerLinkStatus');
       const loraDotEl = document.getElementById('loraDot');
+      const syncStatusEl = document.getElementById('syncStatusText');
 
+      isLinkOk = ok;
+      if (tone === 'amber') {
+        linkStatusEl.textContent = headerText;
+        linkStatusEl.className = 'font-mono text-amber-400 font-medium animate-pulse';
+        loraDotEl.className = 'relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-500';
+        syncStatusEl.textContent = syncText;
+        syncStatusEl.className = 'font-mono text-amber-400';
+      } else {
+        linkStatusEl.textContent = headerText;
+        linkStatusEl.className = 'font-mono text-emerald-400 font-medium';
+        loraDotEl.className = 'relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500';
+        syncStatusEl.textContent = syncText;
+        syncStatusEl.className = 'font-mono text-emerald-400';
+      }
+    }
+
+    // Heartbeat: Check if LoRa link timed out (matching C++ millis() - lastRx > LINK_TIMEOUT_MS)
+    function checkLinkHeartbeat() {
+      if (activeDataSource === 'blynk' && blynkHardwareConnected === false) {
+        if (isLinkOk) {
+          setLinkBadgeState(false, 'Device Offline', 'Hardware Blynk Offline', 'amber');
+        }
+        return;
+      }
+
+      const timeSinceLastPacket = Date.now() - currentData.lastPacketTimeMs;
       if (timeSinceLastPacket > LINK_TIMEOUT_MS && currentData.lastPacketTimeMs !== 0) {
         if (isLinkOk) {
-          isLinkOk = false;
-          linkStatusEl.textContent = 'Link Putus (Cek TX)';
-          linkStatusEl.className = 'font-mono text-amber-400 font-medium animate-pulse';
-          loraDotEl.className = 'relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-500';
-          document.getElementById('syncStatusText').textContent = 'Link Timeout (Cek TX)';
-          document.getElementById('syncStatusText').className = 'font-mono text-amber-400';
+          setLinkBadgeState(false, 'Link Putus (Cek TX)', 'Link Timeout (Cek TX)', 'amber');
         }
+      } else if (!isLinkOk) {
+        setLinkBadgeState(true, 'Terhubung', 'Aktif (Sinkron)', 'emerald');
+      }
+    }
+
+    function applyLiveTelemetry(val, modeLabel) {
+      currentData = {
+        level: Number(val.level !== undefined ? val.level : 0),
+        flame: Number(val.flame !== undefined ? val.flame : 0),
+        gas: Number(val.gas !== undefined ? val.gas : 0),
+        dhtOk: Number(val.dhtOk !== undefined ? val.dhtOk : 1),
+        gasAO: Number(val.gasAO !== undefined ? val.gasAO : 0),
+        flameAO: Number(val.flameAO !== undefined ? val.flameAO : 3900),
+        temp: Number(val.temp !== undefined ? val.temp : 0),
+        hum: Number(val.hum !== undefined ? val.hum : 0),
+        rssi: Number(val.rssi !== undefined ? val.rssi : -70),
+        nodeId: val.nodeId || 'TX-01',
+        lastUpdate: val.lastUpdate || new Date().toLocaleTimeString('id-ID'),
+        lastPacketTimeMs: Date.now()
+      };
+
+      const timeLabel = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      pushChartData(timeLabel, currentData.temp, currentData.gasAO);
+      renderUI();
+      document.getElementById('dataModeText').textContent = `${modeLabel} — Terakhir: ${currentData.lastUpdate}`;
+    }
+
+    function updateSourceButtonsUI() {
+      const btnBlynk = document.getElementById('btnSourceBlynk');
+      const btnFirebase = document.getElementById('btnSourceFirebase');
+      const cloudLabel = document.getElementById('headerCloudLabel');
+
+      if (activeDataSource === 'blynk') {
+        btnBlynk.className = 'px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-medium transition';
+        btnFirebase.className = 'px-2 py-0.5 rounded-md text-zinc-400 hover:text-sky-400 transition';
+        cloudLabel.textContent = 'Blynk:';
       } else {
-        if (!isLinkOk) {
-          isLinkOk = true;
-          linkStatusEl.textContent = 'Terhubung';
-          linkStatusEl.className = 'font-mono text-emerald-400 font-medium';
-          loraDotEl.className = 'relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500';
-          document.getElementById('syncStatusText').textContent = 'Aktif (Sinkron)';
-          document.getElementById('syncStatusText').className = 'font-mono text-emerald-400';
-        }
+        btnFirebase.className = 'px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 font-medium transition';
+        btnBlynk.className = 'px-2 py-0.5 rounded-md text-zinc-400 hover:text-emerald-400 transition';
+        cloudLabel.textContent = 'Firebase:';
+      }
+    }
+
+    function showBlynkNotice(show, title = '', desc = '') {
+      const banner = document.getElementById('blynkNoticeBanner');
+      if (!show) {
+        banner.classList.add('hidden');
+        return;
+      }
+      document.getElementById('blynkNoticeTitle').textContent = title;
+      document.getElementById('blynkNoticeDesc').textContent = desc;
+      banner.classList.remove('hidden');
+    }
+
+    function switchDataSource(source, persist = true) {
+      activeDataSource = source === 'firebase' ? 'firebase' : 'blynk';
+      if (persist) localStorage.setItem(BLYNK_STORAGE_KEY, activeDataSource);
+      updateSourceButtonsUI();
+
+      stopBlynkPolling();
+      stopFirebaseListener();
+      showBlynkNotice(false);
+
+      if (activeDataSource === 'blynk') {
+        initBlynkMode();
+      } else {
+        blynkHardwareConnected = null;
+        initFirebaseListener();
       }
     }
 
     // ==========================================
-    // 3. FIREBASE REALTIME LISTENER
+    // 3. BLYNK CLOUD PROXY & FIREBASE LISTENERS
     // ==========================================
+    function stopBlynkPolling() {
+      if (blynkPollTimer) {
+        clearInterval(blynkPollTimer);
+        blynkPollTimer = null;
+      }
+    }
+
+    function getClientBlynkPrefs() {
+      try {
+        const raw = localStorage.getItem(BLYNK_PREFS_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveClientBlynkPrefs(prefs) {
+      try {
+        localStorage.setItem(BLYNK_PREFS_KEY, JSON.stringify(prefs));
+      } catch (e) {}
+    }
+
+    function buildBlynkTelemetryUrl() {
+      if (!blynkReadOnlyConfig) return '/api/blynk/telemetry';
+      const prefs = getClientBlynkPrefs();
+      if (!prefs || !prefs.pins) return '/api/blynk/telemetry';
+      const params = new URLSearchParams();
+      Object.entries(prefs.pins).forEach(([field, pinVal]) => {
+        params.set(`pin_${field}`, String(pinVal || ''));
+      });
+      const qs = params.toString();
+      return qs ? `/api/blynk/telemetry?${qs}` : '/api/blynk/telemetry';
+    }
+
+    async function initBlynkMode() {
+      const statusBadge = document.getElementById('headerFirebaseStatus');
+      const dataModeText = document.getElementById('dataModeText');
+
+      if (window.location.protocol === 'file:') {
+        statusBadge.textContent = 'Butuh Server Lokal';
+        statusBadge.className = 'font-mono text-amber-400 font-medium';
+        dataModeText.textContent = 'Mode Blynk butuh server lokal (python monitoring/blynk_server.py)';
+        showBlynkNotice(
+          true,
+          'Buka lewat server lokal Python untuk mode Blynk',
+          'Browser memblokir API Blynk langsung dari file:// (CORS). Jalankan "python monitoring/blynk_server.py", lalu buka http://127.0.0.1:8080/web/index.html.'
+        );
+        loadBlynkLogsFromStorage();
+        return;
+      }
+
+      statusBadge.textContent = 'Connecting...';
+      statusBadge.className = 'font-mono text-sky-400 font-medium';
+      loadBlynkLogsFromStorage();
+
+      try {
+        const cfgResp = await fetch('/api/blynk/config', { cache: 'no-store' });
+        if (cfgResp.ok) {
+          const cfg = await cfgResp.json();
+          blynkRuntime = cfg.runtime || 'local';
+          blynkReadOnlyConfig = Boolean(cfg.readOnlyConfig);
+          const clientPrefs = blynkReadOnlyConfig ? getClientBlynkPrefs() : null;
+          const intervalVal = (clientPrefs && clientPrefs.pollIntervalMs) || cfg.pollIntervalMs || 1500;
+          blynkPollIntervalMs = Math.max(500, Number(intervalVal));
+        }
+      } catch (e) {}
+
+      await pollBlynkTelemetry();
+      blynkPollTimer = setInterval(pollBlynkTelemetry, blynkPollIntervalMs);
+    }
+
+    async function pollBlynkTelemetry() {
+      if (activeDataSource !== 'blynk') return;
+      const statusBadge = document.getElementById('headerFirebaseStatus');
+      const dataModeText = document.getElementById('dataModeText');
+
+      try {
+        const resp = await fetch(buildBlynkTelemetryUrl(), { cache: 'no-store' });
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+        const payload = await resp.json();
+
+        if (!payload.configured) {
+          blynkHardwareConnected = null;
+          statusBadge.textContent = 'Token Belum Diatur';
+          statusBadge.className = 'font-mono text-amber-400 font-medium';
+          if (blynkReadOnlyConfig || payload.runtime === 'vercel') {
+            dataModeText.textContent = 'BLYNK_AUTH_TOKEN belum diatur di Vercel Environment Variables';
+            showBlynkNotice(
+              true,
+              'BLYNK_AUTH_TOKEN belum diisi di Vercel',
+              'Buka Vercel -> Settings -> Environment Variables, tambahkan BLYNK_AUTH_TOKEN (dari Device Info Blynk), lalu Redeploy.'
+            );
+          } else {
+            dataModeText.textContent = 'Blynk Cloud siap dihubungkan — isi Auth Token terlebih dahulu';
+            showBlynkNotice(
+              true,
+              'Blynk Auth Token belum diisi',
+              'Klik "Atur Token & Pin" lalu tempel Device Auth Token dari Blynk Console kamu.'
+            );
+          }
+          return;
+        }
+
+        if (!payload.ok) {
+          blynkHardwareConnected = null;
+          statusBadge.textContent = 'Error API';
+          statusBadge.className = 'font-mono text-rose-400 font-medium';
+          dataModeText.textContent = `Blynk Error: ${payload.error || 'Gagal mengambil data'}`;
+          showBlynkNotice(
+            true,
+            'Gagal terhubung ke Blynk Cloud',
+            payload.error || 'Periksa Auth Token dan pilihan Server/Region di Pengaturan Blynk.'
+          );
+          return;
+        }
+
+        showBlynkNotice(false);
+        blynkHardwareConnected = payload.hardwareConnected;
+        lastRawBlynkPins = payload.rawPins || {};
+        updateRawPinsPreview();
+
+        if (payload.hardwareConnected === true) {
+          statusBadge.textContent = `Connected (${payload.server || 'Blynk'})`;
+          statusBadge.className = 'font-mono text-emerald-400 font-medium';
+          setLinkBadgeState(true, 'Terhubung (Blynk)', 'Aktif (Blynk Cloud)', 'emerald');
+        } else if (payload.hardwareConnected === false) {
+          statusBadge.textContent = `Cloud OK (Device Offline)`;
+          statusBadge.className = 'font-mono text-amber-400 font-medium';
+          setLinkBadgeState(false, 'Device Offline', 'Hardware Blynk Offline', 'amber');
+        } else {
+          statusBadge.textContent = `Connected (${payload.server || 'Blynk'})`;
+          statusBadge.className = 'font-mono text-emerald-400 font-medium';
+        }
+
+        if (payload.data) {
+          const timeNow = new Date().toLocaleTimeString('id-ID');
+          applyLiveTelemetry({ ...payload.data, lastUpdate: timeNow }, `Sinkronisasi Blynk (${payload.server || 'Cloud'})`);
+          recordBlynkIncidentIfNeeded(currentData);
+        }
+      } catch (err) {
+        statusBadge.textContent = 'Proxy Tidak Aktif';
+        statusBadge.className = 'font-mono text-rose-400 font-medium';
+        dataModeText.textContent = 'Server proxy Blynk tidak terjangkau — jalankan python monitoring/blynk_server.py';
+        showBlynkNotice(
+          true,
+          'Server proxy lokal belum berjalan',
+          'Jalankan "python monitoring/blynk_server.py" di terminal, atau klik "Firebase" jika ingin memakai mode Firebase.'
+        );
+      }
+    }
+
+    function loadBlynkLogsFromStorage() {
+      try {
+        const raw = localStorage.getItem(BLYNK_LOGS_KEY);
+        logRecords = raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        logRecords = [];
+      }
+      renderLogsTable();
+    }
+
+    function recordBlynkIncidentIfNeeded(data) {
+      if (data.level <= 0) {
+        lastBlynkLogLevel = 0;
+        return;
+      }
+      const nowMs = Date.now();
+      if (data.level === lastBlynkLogLevel && nowMs - lastBlynkLogPushMs < 15000) return;
+
+      lastBlynkLogLevel = data.level;
+      lastBlynkLogPushMs = nowMs;
+
+      const entry = {
+        timestamp: new Date().toLocaleString('id-ID'),
+        level: data.level,
+        temp: Number(data.temp).toFixed(1),
+        gasAO: Math.round(data.gasAO),
+        flame: data.flame,
+        rssi: data.rssi,
+        note: data.level === 2 ? 'Bahaya: Api Terdeteksi / Asap Ekstrem' : 'Waspada: Peningkatan Suhu/Asap'
+      };
+      logRecords = [entry, ...logRecords].slice(0, 50);
+      try {
+        localStorage.setItem(BLYNK_LOGS_KEY, JSON.stringify(logRecords));
+      } catch (e) {}
+      renderLogsTable();
+    }
+
+    function stopFirebaseListener() {
+      if (!db) return;
+      db.ref('.info/connected').off();
+      db.ref('monitoring').off();
+      db.ref('logs').off();
+    }
+
     function initFirebaseListener() {
       const statusBadge = document.getElementById('headerFirebaseStatus');
       const dataModeText = document.getElementById('dataModeText');
+
+      if (!db) {
+        statusBadge.textContent = 'SDK Tidak Termuat';
+        statusBadge.className = 'font-mono text-rose-400 font-medium';
+        dataModeText.textContent = 'Firebase SDK gagal dimuat (cek koneksi internet).';
+        return;
+      }
 
       // 1. Connection state
       db.ref('.info/connected').on('value', (snap) => {
@@ -519,25 +965,7 @@
       db.ref('monitoring').on('value', (snapshot) => {
         const val = snapshot.val();
         if (val) {
-          currentData = {
-            level: Number(val.level !== undefined ? val.level : 0),
-            flame: Number(val.flame !== undefined ? val.flame : 0),
-            gas: Number(val.gas !== undefined ? val.gas : 0),
-            dhtOk: Number(val.dhtOk !== undefined ? val.dhtOk : 1),
-            gasAO: Number(val.gasAO !== undefined ? val.gasAO : 0),
-            flameAO: Number(val.flameAO !== undefined ? val.flameAO : 3900),
-            temp: Number(val.temp !== undefined ? val.temp : 0),
-            hum: Number(val.hum !== undefined ? val.hum : 0),
-            rssi: Number(val.rssi !== undefined ? val.rssi : -70),
-            nodeId: val.nodeId || 'TX-01',
-            lastUpdate: val.lastUpdate || new Date().toLocaleTimeString('id-ID'),
-            lastPacketTimeMs: Date.now()
-          };
-
-          const timeLabel = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          pushChartData(timeLabel, currentData.temp, currentData.gasAO);
-          renderUI();
-          dataModeText.textContent = `Sinkronisasi Firebase Aktif — Terakhir: ${currentData.lastUpdate}`;
+          applyLiveTelemetry(val, 'Sinkronisasi Firebase Aktif');
         }
       }, (error) => {
         console.error('Firebase read error:', error);
@@ -551,8 +979,159 @@
         if (logsObj) {
           logRecords = Object.values(logsObj).reverse();
           renderLogsTable();
+        } else {
+          logRecords = [];
+          renderLogsTable();
         }
       });
+    }
+
+    function updateRawPinsPreview() {
+      const preview = document.getElementById('cfgRawPinsPreview');
+      if (!preview) return;
+      if (!lastRawBlynkPins || Object.keys(lastRawBlynkPins).length === 0) {
+        preview.textContent = 'Belum ada data pin terbaca dari Blynk.';
+        return;
+      }
+      preview.textContent = JSON.stringify(lastRawBlynkPins, null, 2);
+    }
+
+    async function openBlynkConfigModal() {
+      const modal = document.getElementById('blynkConfigModal');
+      const proxyAlert = document.getElementById('blynkModalProxyAlert');
+      const vercelAlert = document.getElementById('blynkModalVercelAlert');
+      const subtitle = document.getElementById('blynkModalSubtitle');
+      const tokenInput = document.getElementById('cfgBlynkToken');
+      const serverSelect = document.getElementById('cfgBlynkServer');
+      const tokenHint = document.getElementById('cfgTokenHint');
+      const feedback = document.getElementById('cfgSaveFeedback');
+      feedback.classList.add('hidden');
+      modal.classList.remove('hidden');
+      updateRawPinsPreview();
+
+      if (window.location.protocol === 'file:') {
+        proxyAlert.classList.remove('hidden');
+        vercelAlert.classList.add('hidden');
+        tokenInput.disabled = false;
+        serverSelect.disabled = false;
+        tokenHint.textContent = 'Server proxy belum berjalan (dibuka via file://).';
+        return;
+      }
+
+      try {
+        const resp = await fetch('/api/blynk/config', { cache: 'no-store' });
+        if (!resp.ok) throw new Error('Proxy tidak tersedia');
+        const cfg = await resp.json();
+        proxyAlert.classList.add('hidden');
+        blynkRuntime = cfg.runtime || 'local';
+        blynkReadOnlyConfig = Boolean(cfg.readOnlyConfig);
+
+        tokenInput.value = '';
+        if (blynkReadOnlyConfig) {
+          vercelAlert.classList.remove('hidden');
+          subtitle.textContent = 'Token di Vercel Environment Variables; mapping pin disimpan di browser.';
+          tokenInput.disabled = true;
+          tokenInput.placeholder = cfg.configured ? `Tersimpan di Vercel (${cfg.tokenMasked})` : 'Atur BLYNK_AUTH_TOKEN di Vercel Dashboard';
+          serverSelect.disabled = true;
+          tokenHint.textContent = cfg.configured
+            ? `Token aktif dari Vercel Env (${cfg.tokenMasked}).`
+            : 'Token belum diatur di Vercel -> Settings -> Environment Variables (BLYNK_AUTH_TOKEN).';
+        } else {
+          vercelAlert.classList.add('hidden');
+          subtitle.textContent = 'Disimpan ke monitoring/blynk-config.local.json lewat server proxy lokal.';
+          tokenInput.disabled = false;
+          tokenInput.placeholder = 'Tempel Device Auth Token dari Blynk Console';
+          serverSelect.disabled = false;
+          tokenHint.textContent = cfg.configured
+            ? `Token saat ini sudah tersimpan (${cfg.tokenMasked}). Biarkan kosong jika tidak ingin mengubah token.`
+            : 'Token belum diisi. Tempel Auth Token dari Blynk Console -> Device Info.';
+        }
+
+        serverSelect.value = cfg.server || 'auto';
+        const clientPrefs = blynkReadOnlyConfig ? getClientBlynkPrefs() : null;
+        document.getElementById('cfgPollInterval').value = (clientPrefs && clientPrefs.pollIntervalMs) || cfg.pollIntervalMs || 1500;
+
+        const pins = (clientPrefs && clientPrefs.pins) || cfg.pins || {};
+        document.getElementById('pinLevel').value = pins.level || '';
+        document.getElementById('pinTemp').value = pins.temp || '';
+        document.getElementById('pinHum').value = pins.hum || '';
+        document.getElementById('pinFlame').value = pins.flame || '';
+        document.getElementById('pinGas').value = pins.gas || '';
+        document.getElementById('pinFlameAO').value = pins.flameAO || '';
+        document.getElementById('pinGasAO').value = pins.gasAO || '';
+        document.getElementById('pinRssi').value = pins.rssi || '';
+      } catch (err) {
+        proxyAlert.classList.remove('hidden');
+        vercelAlert.classList.add('hidden');
+        tokenHint.textContent = 'Tidak bisa membaca /api/blynk/config dari server.';
+      }
+    }
+
+    function closeBlynkConfigModal() {
+      document.getElementById('blynkConfigModal').classList.add('hidden');
+    }
+
+    async function saveBlynkConfig(event) {
+      event.preventDefault();
+      const feedback = document.getElementById('cfgSaveFeedback');
+      feedback.classList.remove('hidden');
+
+      const pinsPayload = {
+        level: document.getElementById('pinLevel').value.trim(),
+        temp: document.getElementById('pinTemp').value.trim(),
+        hum: document.getElementById('pinHum').value.trim(),
+        flame: document.getElementById('pinFlame').value.trim(),
+        gas: document.getElementById('pinGas').value.trim(),
+        flameAO: document.getElementById('pinFlameAO').value.trim(),
+        gasAO: document.getElementById('pinGasAO').value.trim(),
+        rssi: document.getElementById('pinRssi').value.trim()
+      };
+      const pollIntervalMs = Math.max(500, Number(document.getElementById('cfgPollInterval').value || 1500));
+
+      if (blynkReadOnlyConfig) {
+        saveClientBlynkPrefs({ pollIntervalMs, pins: pinsPayload });
+        blynkPollIntervalMs = pollIntervalMs;
+        feedback.className = 'text-[11px] font-mono text-emerald-400';
+        feedback.textContent = 'Mapping pin & interval disimpan di browser! Memuat ulang...';
+        switchDataSource('blynk');
+        setTimeout(() => {
+          closeBlynkConfigModal();
+        }, 450);
+        return;
+      }
+
+      const body = {
+        token: document.getElementById('cfgBlynkToken').value.trim(),
+        server: document.getElementById('cfgBlynkServer').value,
+        pollIntervalMs,
+        pins: pinsPayload
+      };
+
+      try {
+        const resp = await fetch('/api/blynk/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const res = await resp.json();
+        if (!resp.ok || !res.ok) {
+          feedback.className = 'text-[11px] font-mono text-rose-400';
+          feedback.textContent = res.error || 'Gagal menyimpan pengaturan.';
+          return;
+        }
+
+        blynkPollIntervalMs = Math.max(500, Number(res.pollIntervalMs || 1500));
+        feedback.className = 'text-[11px] font-mono text-emerald-400';
+        feedback.textContent = 'Tersimpan! Menghubungkan ke Blynk Cloud...';
+
+        switchDataSource('blynk');
+        setTimeout(() => {
+          closeBlynkConfigModal();
+        }, 500);
+      } catch (err) {
+        feedback.className = 'text-[11px] font-mono text-rose-400';
+        feedback.textContent = 'Server lokal belum berjalan. Jalankan: python monitoring/blynk_server.py';
+      }
     }
 
     // ==========================================
@@ -872,7 +1451,8 @@
       tbody.innerHTML = '';
 
       if (logRecords.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-zinc-500">Belum ada catatan log riwayat kebakaran tersimpan di Firebase.</td></tr>';
+        const emptyTarget = activeDataSource === 'blynk' ? 'browser (mode Blynk)' : 'Firebase';
+        tbody.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-zinc-500">Belum ada catatan log riwayat kebakaran tersimpan di ${emptyTarget}.</td></tr>`;
         return;
       }
 
@@ -904,7 +1484,15 @@
     }
 
     function clearLogsTable() {
-      if (confirm('Hapus seluruh riwayat logs di Firebase?')) {
+      if (activeDataSource === 'blynk') {
+        if (confirm('Hapus seluruh riwayat logs lokal (mode Blynk)?')) {
+          logRecords = [];
+          localStorage.removeItem(BLYNK_LOGS_KEY);
+          renderLogsTable();
+        }
+        return;
+      }
+      if (db && confirm('Hapus seluruh riwayat logs di Firebase?')) {
         db.ref('logs').remove();
       }
     }
