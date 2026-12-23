@@ -1,0 +1,10 @@
+.git
+.pio
+.vscode
+lora-rx
+lora-tx
+**/blynk-config.local.json
+monitoring/blynk-config.json
+monitoring/blynk_server.py
+__pycache__
+*.pyc
